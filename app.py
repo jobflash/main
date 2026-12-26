@@ -7,6 +7,13 @@ from selenium.webdriver.support import expected_conditions as EC
 
 app = Flask(__name__)
 
+@app.route("/")
+def home():
+    return {
+        "status": "success",
+        "message": "Your automation backend is running!"
+    }
+    
 @app.route("/automate", methods=["POST"])
 def automate():
 
