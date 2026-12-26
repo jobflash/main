@@ -30,6 +30,7 @@ def home():
     
 from selenium.webdriver.common.keys import Keys
 
+
 @app.route("/automate", methods=["POST"])
 def automate():
 
@@ -39,50 +40,56 @@ def automate():
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
 
-    driver = webdriver.Chrome(options=options)
+    driver = None
 
     try:
-        # 1. Open Google
-        driver.get("https://www.google.com")
+        driver = webdriver.Chrome(options=options)
 
-        wait = WebDriverWait(driver, 20)
+        # Open Bing
+        driver.get("https://www.bing.com")
 
-        # 2. Find Google's search input
+        wait = WebDriverWait(driver, 25)
+
+        # Locate Bing search input
         search_box = wait.until(
-            EC.presence_of_element_located(
-                (By.NAME, "q")
+            EC.element_to_be_clickable(
+                (By.ID, "uaseabox")
             )
         )
 
-        # 3. Enter predefined text
+        # Enter predefined text
         search_box.send_keys("What is forex trading?")
 
-        # 4. Submit the search
-        search_box.send_keys(Keys.ENTER)
+        # Submit search
+        search_box.submit()
 
-        # 5. Wait for search results
+        # Wait for search results
         results = wait.until(
             EC.presence_of_element_located(
-                (By.ID, "search")
+                (By.ID, "b_results")
             )
         )
 
-        # 6. Extract the text
+        # Extract result text
         extracted_text = results.text
 
         return jsonify({
+            "status": "success",
             "result": extracted_text
         })
 
     except Exception as e:
-        app.logger.exception("Google automation failed")
+
+        app.logger.exception("Bing automation failed")
 
         return jsonify({
+            "status": "failed",
             "error": str(e)
         }), 500
 
     finally:
-        driver.quit()
+        if driver:
+            driver.quit()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=10000)
