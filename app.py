@@ -39,52 +39,70 @@ def automate():
     options.add_argument("--headless")
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--window-size=1365,900")
+    options.add_argument("--enable-logging")
 
     driver = None
+    stage = "Starting Chrome"
 
     try:
         driver = webdriver.Chrome(options=options)
 
-        # Open Bing
+        stage = "Opening Bing"
         driver.get("https://www.bing.com")
 
+        stage = "Checking page title"
+        title = driver.title
+
+        stage = "Finding search input"
         wait = WebDriverWait(driver, 25)
 
-        # Locate Bing search input
         search_box = wait.until(
-            EC.element_to_be_clickable(
+            EC.visibility_of_element_located(
                 (By.ID, "uaseabox")
             )
         )
 
-        # Enter predefined text
+        stage = "Entering search text"
         search_box.send_keys("What is forex trading?")
 
-        # Submit search
+        stage = "Submitting search"
         search_box.submit()
 
-        # Wait for search results
+        stage = "Waiting for results"
+
         results = wait.until(
             EC.presence_of_element_located(
                 (By.ID, "b_results")
             )
         )
 
-        # Extract result text
+        stage = "Extracting text"
         extracted_text = results.text
 
         return jsonify({
             "status": "success",
-            "result": extracted_text
+            "result": extracted_text,
+            "page_title": title
         })
 
     except Exception as e:
 
-        app.logger.exception("Bing automation failed")
+        app.logger.exception(
+            "Automation failed at: %s", stage
+        )
 
         return jsonify({
             "status": "failed",
-            "error": str(e)
+            "failed_at": stage,
+            "error_type": type(e).__name__,
+            "error": str(e),
+            "browser_title": (
+                driver.title if driver else None
+            ),
+            "current_url": (
+                driver.current_url if driver else None
+            )
         }), 500
 
     finally:
