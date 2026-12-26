@@ -20,7 +20,7 @@ def automate():
 
     try:
         # 1. Open external website
-        driver.get("https://example.com")
+        driver.get("https://google.com")
 
         wait = WebDriverWait(driver, 20)
 
