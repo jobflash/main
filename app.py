@@ -58,17 +58,15 @@ def automate():
         wait = WebDriverWait(driver, 25)
 
         search_box = wait.until(
-            EC.visibility_of_element_located(
-                (By.ID, "uaseabox")
+            EC.element_to_be_clickable(
+                (By.NAME, "q")
             )
         )
 
-        stage = "Entering search text"
+        search_box.clear()
         search_box.send_keys("What is forex trading?")
-
-        stage = "Submitting search"
         search_box.submit()
-
+        
         stage = "Waiting for results"
 
         results = wait.until(
