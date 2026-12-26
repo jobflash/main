@@ -28,6 +28,8 @@ def home():
         "message": "Your automation backend is running!"
     }
     
+from selenium.webdriver.common.keys import Keys
+
 @app.route("/automate", methods=["POST"])
 def automate():
 
@@ -40,49 +42,47 @@ def automate():
     driver = webdriver.Chrome(options=options)
 
     try:
-        # 1. Open external website
-        driver.get("https://google.com")
+        # 1. Open Google
+        driver.get("https://www.google.com")
 
         wait = WebDriverWait(driver, 20)
 
-        # 2. Find the input field
-        input_box = wait.until(
+        # 2. Find Google's search input
+        search_box = wait.until(
+            EC.presence_of_element_located(
+                (By.NAME, "q")
+            )
+        )
+
+        # 3. Enter predefined text
+        search_box.send_keys("What is forex trading?")
+
+        # 4. Submit the search
+        search_box.send_keys(Keys.ENTER)
+
+        # 5. Wait for search results
+        results = wait.until(
             EC.presence_of_element_located(
                 (By.ID, "search")
             )
         )
 
-        # 3. Enter your predefined text
-        input_box.send_keys("Your existing text")
-
-        # 4. Click the required button
-        driver.find_element(
-            By.ID, "submit"
-        ).click()
-
-        # 5. Wait for the result
-        result_element = wait.until(
-            EC.visibility_of_element_located(
-                (By.CLASS_NAME, "result")
-            )
-        )
-
         # 6. Extract the text
-        extracted_text = result_element.text
+        extracted_text = results.text
 
         return jsonify({
             "result": extracted_text
         })
 
-    except Exception:
-        app.logger.exception("Automation failed")
+    except Exception as e:
+        app.logger.exception("Google automation failed")
+
         return jsonify({
-            "error": "Unable to retrieve the information."
+            "error": str(e)
         }), 500
 
     finally:
         driver.quit()
-
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=10000)
