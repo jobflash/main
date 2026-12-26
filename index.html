@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Website Automation</title>
+</head>
+<body>
+
+    <h2>Retrieve Information</h2>
+
+    <button id="runButton" onclick="runAutomation()">
+        Start Process
+    </button>
+
+    <p id="status"></p>
+
+    <div id="result"></div>
+
+    <script>
+        async function runAutomation() {
+            const status = document.getElementById("status");
+            const result = document.getElementById("result");
+            const button = document.getElementById("runButton");
+
+            button.disabled = true;
+            status.textContent = "Processing...";
+            result.textContent = "";
+
+            try {
+                const response = await fetch(
+                    "YOUR_RENDER_BACKEND_URL/automate",
+                    { method: "POST" }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Request failed");
+                }
+
+                result.textContent = data.result;
+                status.textContent = "Completed!";
+
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        }
+    </script>
+
+</body>
+</html>
