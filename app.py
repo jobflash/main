@@ -8,9 +8,18 @@ from selenium.webdriver.support import expected_conditions as EC
 
 app = Flask(__name__)
 
-CORS(app, origins=[
-    "https://jobflash.github.io/main/"
-])
+CORS(
+    app,
+    resources={
+        r"/*": {
+            "origins": [
+                "https://jobflash.github.io/main"
+            ],
+            "methods": ["GET", "POST", "OPTIONS"],
+            "allow_headers": ["Content-Type"]
+        }
+    }
+)
 
 @app.route("/")
 def home():
