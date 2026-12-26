@@ -13,7 +13,7 @@ CORS(
     resources={
         r"/*": {
             "origins": [
-                "https://jobflash.github.io/main"
+                "https://jobflash.github.io"
             ],
             "methods": ["GET", "POST", "OPTIONS"],
             "allow_headers": ["Content-Type"]
