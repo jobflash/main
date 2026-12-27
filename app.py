@@ -188,7 +188,9 @@ def automate():
                         collected.append(text)
         
                 results = "\n\n".join(collected)
-        
+                logger.info("Extracted text length: %s", len(results))
+                logger.info("Extracted results: %s", results[:1000])
+
                 if len(results) > 100:
                     break
         
