@@ -151,17 +151,64 @@ def automate():
         )
 
         # Extract search results
-        current_stage = "Extracting search results"
-
-        results_element = driver.find_element(
-            By.ID, "b_results"
+        current_stage = "Waiting for search results"
+        
+        # Allow the search page to load
+        wait.until(
+            lambda d: d.execute_script(
+                "return document.readyState"
+            ) == "complete"
         )
-
-        results = results_element.text
-
-        if not results.strip():
-            raise Exception("Bing returned an empty search result.")
-
+        
+        current_stage = "Extracting search results"
+        
+        results = ""
+        
+        # Try several possible result containers
+        selectors = [
+            "#b_results",
+            "#b_results .b_algo",
+            "main",
+            "body"
+        ]
+        
+        for selector in selectors:
+        
+            try:
+                elements = driver.find_elements(
+                    By.CSS_SELECTOR, selector
+                )
+        
+                collected = []
+        
+                for element in elements:
+                    text = element.text.strip()
+        
+                    if text and text not in collected:
+                        collected.append(text)
+        
+                results = "\n\n".join(collected)
+        
+                if len(results) > 100:
+                    break
+        
+            except Exception as e:
+                logger.warning(
+                    "Selector %s failed: %s", selector, e
+                )
+        
+        # Check whether Bing returned a verification page
+        if not results.strip() or len(results) < 50:
+        
+            page_title = driver.title
+            page_url = driver.current_url
+        
+            raise Exception(
+                f"No useful search results found. "
+                f"Page title: {page_title}. "
+                f"URL: {page_url}. "
+                f"Page text: {driver.find_element(By.TAG_NAME, 'body').text[:1500]}"
+            )
         logger.info("Automation completed successfully")
 
         return jsonify({
