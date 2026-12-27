@@ -1,10 +1,20 @@
+
+import os
+import logging
+from threading import Lock
+
 from flask import Flask, jsonify
 from flask_cors import CORS
+
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+
+# ----------------------------------
+# FLASK CONFIGURATION
+# ----------------------------------
 
 app = Flask(__name__)
 
@@ -12,50 +22,111 @@ CORS(
     app,
     resources={
         r"/*": {
-            "origins": [
-                "https://jobflash.github.io"
-            ],
+            "origins": ["https://jobflash.github.io"],
             "methods": ["GET", "POST", "OPTIONS"],
             "allow_headers": ["Content-Type"]
         }
     }
 )
 
-@app.route("/")
-def home():
-    return {
-        "status": "success",
-        "message": "Your automation backend is running!"
-    }
-    
-from selenium.webdriver.common.keys import Keys
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
+# Allow only one Selenium session at a time
+automation_lock = Lock()
+
+
+# ----------------------------------
+# CHROME CONFIGURATION
+# ----------------------------------
+
+def create_driver():
+
+    chrome_options = Options()
+
+    chrome_options.add_argument("--headless")
+    chrome_options.add_argument("--no-sandbox")
+    chrome_options.add_argument("--disable-dev-shm-usage")
+    chrome_options.add_argument("--disable-gpu")
+    chrome_options.add_argument("--disable-extensions")
+    chrome_options.add_argument("--disable-background-networking")
+    chrome_options.add_argument("--disable-sync")
+    chrome_options.add_argument("--no-zygote")
+    chrome_options.add_argument("--renderer-process-limit=1")
+    chrome_options.add_argument("--window-size=1280,720")
+
+    # Use the system-installed Chromium and driver
+    chrome_options.binary_location = "/usr/bin/chromium"
+
+    return webdriver.Chrome(options=chrome_options)
+
+
+# ----------------------------------
+# HOME ROUTE
+# ----------------------------------
+
+@app.route("/", methods=["GET"])
+def home():
+
+    return jsonify({
+        "status": "success",
+        "message": "Automation backend is running."
+    })
+
+
+# ----------------------------------
+# TEST ROUTE
+# ----------------------------------
+
+@app.route("/test", methods=["GET", "POST"])
+def test():
+
+    return jsonify({
+        "status": "success",
+        "message": "Backend connection is working!"
+    })
+
+
+# ----------------------------------
+# AUTOMATION ROUTE
+# ----------------------------------
 
 @app.route("/automate", methods=["POST"])
 def automate():
 
-    options = Options()
-    options.binary_location = "/usr/bin/chromium"
-    options.add_argument("--headless")
-    options.add_argument("--no-sandbox")
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--window-size=1365,900")
-    options.add_argument("--enable-logging")
+    # Prevent multiple Chrome instances running together
+    if not automation_lock.acquire(blocking=False):
+
+        return jsonify({
+            "status": "busy",
+            "message": "Another automation is running. Please try again shortly."
+        }), 429
 
     driver = None
-    stage = "Starting Chrome"
+    current_stage = "Starting automation"
 
     try:
-        driver = webdriver.Chrome(options=options)
 
-        stage = "Opening Bing"
+        # Start Chrome
+        current_stage = "Starting Chrome"
+
+        logger.info("Starting Chrome browser")
+
+        driver = create_driver()
+
+        wait = WebDriverWait(driver, 25)
+
+        # Open Bing
+        current_stage = "Opening Bing"
+
+        logger.info("Opening Bing")
+
         driver.get("https://www.bing.com")
 
-        stage = "Checking page title"
-        title = driver.title
+        # Find search input
+        current_stage = "Finding search input"
 
-        stage = "Finding search input"
-        wait = WebDriverWait(driver, 25)
+        logger.info("Looking for search input")
 
         search_box = wait.until(
             EC.element_to_be_clickable(
@@ -63,49 +134,78 @@ def automate():
             )
         )
 
+        # Enter search text
+        current_stage = "Entering search text"
+
         search_box.clear()
         search_box.send_keys("What is forex trading?")
         search_box.submit()
-        
-        stage = "Waiting for results"
 
-        results = wait.until(
+        # Wait for search results
+        current_stage = "Waiting for search results"
+
+        wait.until(
             EC.presence_of_element_located(
                 (By.ID, "b_results")
             )
         )
 
-        stage = "Extracting text"
-        extracted_text = results.text
+        # Extract search results
+        current_stage = "Extracting search results"
+
+        results_element = driver.find_element(
+            By.ID, "b_results"
+        )
+
+        results = results_element.text
+
+        if not results.strip():
+            raise Exception("Bing returned an empty search result.")
+
+        logger.info("Automation completed successfully")
 
         return jsonify({
             "status": "success",
-            "result": extracted_text,
-            "page_title": title
+            "message": "Automation completed successfully.",
+            "results": results
         })
 
     except Exception as e:
 
-        app.logger.exception(
-            "Automation failed at: %s", stage
-        )
+        logger.exception("Automation failed")
 
         return jsonify({
-            "status": "failed",
-            "failed_at": stage,
+            "status": "error",
+            "failed_at": current_stage,
             "error_type": type(e).__name__,
-            "error": str(e),
-            "browser_title": (
-                driver.title if driver else None
-            ),
-            "current_url": (
-                driver.current_url if driver else None
-            )
+            "error": str(e)
         }), 500
 
     finally:
-        if driver:
-            driver.quit()
+
+        # Always close Chrome to release memory
+        if driver is not None:
+
+            try:
+                driver.quit()
+                logger.info("Chrome browser closed successfully")
+
+            except Exception:
+                logger.exception("Error closing Chrome")
+
+        automation_lock.release()
+
+
+# ----------------------------------
+# START SERVER
+# ----------------------------------
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=10000)
+
+    port = int(os.environ.get("PORT", 10000))
+
+    app.run(
+        host="0.0.0.0",
+        port=port,
+        debug=False
+    )
